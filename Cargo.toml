@@ -1,0 +1,39 @@
+[package]
+name = "sidedeck"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+authors = ["Hamed Khalilian"]
+readme = "README.md"
+description = "To-do sidebar that Claude chats can write to, with a live board of running chats"
+
+[lib]
+name = "sidedeck"
+
+# Two programs share one library:
+#   sidedeck.exe      the window (no console)
+#   sidedeck-cli.exe  what chats and hooks talk to (needs stdin/stdout)
+[[bin]]
+name = "sidedeck"
+path = "src/bin/gui.rs"
+
+[[bin]]
+name = "sidedeck-cli"
+path = "src/bin/cli.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+iced = { version = "0.14", default-features = false, features = ["tiny-skia", "tokio", "advanced", "x11"] }
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.7"
+winreg = "0.55"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

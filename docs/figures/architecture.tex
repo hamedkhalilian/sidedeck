@@ -1,0 +1,22 @@
+\documentclass[11pt,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\definecolor{ink}{HTML}{1F4E8C}
+\definecolor{soft}{HTML}{F3F5F9}
+\newcommand{\file}[1]{\texttt{#1}}
+\begin{document}
+\begin{tikzpicture}[font=\small,>={Stealth[length=2.2mm]},
+  b/.style={draw=ink,rounded corners=3pt,align=center,inner sep=6pt,minimum height=11mm,minimum width=30mm},
+  every node/.append style={align=center}]
+\node[b] (app) {Claude app\\(chats)};
+\node[b,below=12mm of app] (code) {Claude Code};
+\node[b,right=24mm of app,fill=soft] (cli) {\file{sidedeck-cli}};
+\node[b,right=24mm of cli,fill=soft] (dir) {folder \file{SideDeck}\\\file{tasks}, \file{chats}};
+\node[b,below=12mm of dir,fill=soft] (gui) {\file{sidedeck}\\(the window)};
+\draw[->] (app) -- node[above]{tool calls} (cli);
+\draw[->] (code) -| node[below,pos=.25]{events} (cli);
+\draw[->] (cli) -- node[above]{read, write} (dir);
+\draw[<->] (dir) -- node[left]{every second} (gui);
+\end{tikzpicture}
+\end{document}

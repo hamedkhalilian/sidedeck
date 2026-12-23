@@ -1,0 +1,199 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amsthm,booktabs,tabularx,graphicx,wrapfig,xcolor,listings,enumitem}
+\usepackage[hidelinks,pdftitle={SideDeck: guide and design},pdfauthor={Hamed Khalilian}]{hyperref}
+\definecolor{ink}{HTML}{1F4E8C}
+\definecolor{soft}{HTML}{F3F5F9}
+\lstset{basicstyle=\ttfamily\small,backgroundcolor=\color{soft},frame=single,rulecolor=\color{soft},
+  framesep=6pt,xleftmargin=8pt,xrightmargin=8pt,breaklines=true,columns=fullflexible,keepspaces=true,
+  aboveskip=8pt,belowskip=8pt,upquote=true}
+\usepackage{textcomp}
+\newcommand{\file}[1]{\texttt{#1}}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\newtheorem{claim}{Claim}
+\title{SideDeck\\[2pt]\large A to-do sidebar that Claude chats can write to\\[2pt]\normalsize Guide and design, version 0.2.0}
+\author{Hamed Khalilian}
+\date{23 December 2026}
+\begin{document}
+\maketitle
+
+SideDeck is a narrow window at the right edge of a Windows 11 screen. It shows two things: what your Claude chats are doing, and what you still have to do. Chats can add tasks and reminders to it, and a Windows notification appears when one is due. Part~\ref{use} says how to use it, part~\ref{design} how it works and why.
+
+\tableofcontents
+
+\clearpage
+\section{Using SideDeck}\label{use}
+
+\begin{wrapfigure}{r}{0.34\textwidth}
+  \vspace{-12pt}\centering
+  \includegraphics[width=0.32\textwidth]{sidebar.png}
+  \caption{The sidebar, with invented data.}\label{shot}
+  \vspace{-8pt}
+\end{wrapfigure}
+
+\subsection{What you see}
+Chats come first. An amber frame means that a chat needs an answer from you. Tasks follow in four groups: due now, today, later, and without a time.
+
+A task that is due has two buttons that move it by ten minutes or an hour. The box at the bottom adds a task. The arrow at the top folds the sidebar to a narrow strip with three counts: tasks due, chats waiting, chats working. A reminder opens it again.
+
+\subsection{Install}
+You need Rust 1.89 or newer. In PowerShell, in the folder of the repository:
+\begin{lstlisting}
+cargo build --release
+New-Item -ItemType Directory -Force $HOME\SideDeckApp
+Copy-Item target\release\sidedeck.exe,
+  target\release\sidedeck-cli.exe $HOME\SideDeckApp
+cd $HOME\SideDeckApp
+.\sidedeck-cli.exe setup
+\end{lstlisting}
+The last line only shows what would change. Now quit the Claude app from its tray icon; closing the window is not enough. Then apply the changes and start the sidebar:
+\begin{lstlisting}
+.\sidedeck-cli.exe setup --apply
+Start-Process .\sidedeck.exe
+.\sidedeck-cli.exe add +1m test
+\end{lstlisting}
+Start the Claude app again. After about a minute the test task must ring.
+
+The order matters twice. Setup writes the current path of the program into the settings, so the folder must not move afterwards. And the Claude app reads its list of tools when it starts, so it must be closed while that list changes.
+
+\subsection{Writing times}
+The same rules hold in the box, on the command line and in chats (table~\ref{times}).
+
+\begin{table}[h]\centering
+\begin{tabular}{@{}lll@{}}\toprule
+You write & It means & Note\\\midrule
+\texttt{14:00}, \texttt{2pm}, \texttt{2:30 pm} & the next time the clock shows this & today or tomorrow\\
+\texttt{tomorrow 9:00} & tomorrow at 9:00 &\\
+\texttt{2027-01-05 14:00} & exactly then & refused if past\\
+\texttt{+30m}, \texttt{+2h}, \texttt{+1d} & this long from now &\\
+\texttt{2} & not a time & 02:00 or 14:00?\\\bottomrule
+\end{tabular}
+\caption{Times. Persian and Arabic digits work too.}\label{times}
+\end{table}
+
+In the box, the time stands at the start or the end of the line: \texttt{14:00 check the backup} or \texttt{call the bank tomorrow 9:00}.
+
+\subsection{What a chat can do}
+The Claude app offers five tools to chats:
+
+\begin{tabularx}{\textwidth}{@{}lX@{}}\toprule
+\texttt{todo\_add} & add a task, with a reminder if a time is given; the answer states the exact date and time that was set\\
+\texttt{todo\_list} & list open tasks\\
+\texttt{todo\_update} & finish or reopen a task, or change its title, note or time\\
+\texttt{chat\_status} & show this chat as working, waiting, done, error or idle, or remove its card\\
+\texttt{chat\_list} & list the chats on the sidebar\\\bottomrule
+\end{tabularx}
+
+A chat cannot delete a task. Only you can, in the sidebar, once the task is finished.
+
+A normal chat shows only what it reports, so it can forget to report. To make it a habit, put a sentence such as this into your instructions for Claude: \emph{When a task takes several steps, report its status with the chat\_status tool: working, waiting or done.}
+
+\subsection{After a restart of the PC}
+The sidebar starts by itself when you sign in. The Claude app starts the connector by itself, so you only have to open the app. To check:
+\begin{lstlisting}
+Get-Process sidedeck
+\end{lstlisting}
+A reminder that fell due while the PC was off rings when the sidebar starts.
+
+\subsection{When something is wrong}
+\begin{description}[style=nextline,leftmargin=1em]
+\item[The sidebar is not there] Start it with \texttt{Start-Process \$HOME\textbackslash SideDeckApp\textbackslash sidedeck.exe}, then read the log below. ``started'' with no closing line after it means that something outside stopped the program.
+\begin{lstlisting}
+Get-Content $HOME\SideDeck\sidebar.log -Tail 5
+\end{lstlisting}
+\item[``Server disconnected'', or a chat has no SideDeck tools] Quit the Claude app completely and start it again. Then check in a new chat that \texttt{sidedeck} is switched on among the connectors.
+\item[No notification] Look at Settings, System, Notifications, and at Do not disturb.
+\item[No card for Claude Code] Type \texttt{/hooks} in Claude Code and update it. Inside WSL it needs its own setup (see README).
+\end{description}
+
+\subsection{Update}
+Quit the Claude app first, because it keeps \file{sidedeck-cli.exe} open. Then, in the repository:
+\begin{lstlisting}
+git pull
+cargo build --release
+Get-Process sidedeck, sidedeck-cli -ErrorAction SilentlyContinue | Stop-Process
+Copy-Item target\release\sidedeck.exe,
+  target\release\sidedeck-cli.exe $HOME\SideDeckApp -Force
+Start-Process $HOME\SideDeckApp\sidedeck.exe
+\end{lstlisting}
+Start the Claude app again. Tasks are kept, because they live in another folder.
+
+\section{How it works}\label{design}
+
+\subsection{The folder is the database}
+Two programs share one folder of small text files, one file per task and one per chat (figure~\ref{arch}). They never talk to each other directly.
+
+\begin{figure}[h]\centering
+\includegraphics{figures/architecture.pdf}
+\caption{Everything meets in the folder.}\label{arch}
+\end{figure}
+
+This has three consequences:
+\begin{itemize}
+\item Closing either program loses nothing. After a restart, both read the same folder and are up to date.
+\item Any program that can write a file can add a task. This is enough:
+\begin{lstlisting}
+{"title": "Check the backup", "due": "2026-12-24T14:00"}
+\end{lstlisting}
+\item A damaged file affects one task only. The sidebar names it and never deletes it.
+\end{itemize}
+
+\subsection{Many writers at once}
+Several chats and the window may write at the same moment. Two rules keep the files sound.
+
+\textbf{One change at a time.} Every change takes an exclusive lock on the file \file{.lock}, reads the record, changes it, writes it and lets the lock go.
+
+\textbf{Never half a file.} The new text goes to a temporary file, which is then renamed over the old one. A reader sees the old text or the new one, never a mixture.
+
+\begin{claim}
+If all writers follow the first rule, no change is lost.
+\end{claim}
+\begin{proof}
+The lock puts the changes $f_1,\dots,f_n$ of a record into an order. Change $f_i$ reads the record after $f_{i-1}$ has been written, so the final record is $f_n(\cdots f_1(r)\cdots)$, in which every change appears. Without the lock, two writers could both read $r$, and the later one would write $f_2(r)$: the effect of $f_1$ would be gone.
+\end{proof}
+
+A test starts eight writers. Each of them changes the same task 25 times and adds 25 new ones. Afterwards all 200 changes and all 201 tasks must be there.
+
+\textbf{A lesson from version 0.1.} It opened the lock file for appending only. Linux locks such a file, but Windows refuses with ``Access is denied''. All tests passed, because they ran on Linux. Version 0.2 also opens the file for reading, and the automatic tests of this repository run on Windows.
+
+\subsection{Ringing exactly once per time}
+The window looks at the folder every second, so ``ring if the time has passed'' would ring every second. Each task therefore stores the time $r$ for which it last rang, next to its due time $d$. At time $t$ an open task rings if and only if
+\[ d \le t \quad\text{and}\quad r \ne d . \]
+Before the notification is shown, $r$ is set to $d$. The task then stays silent until somebody moves $d$, which makes it ring again.
+
+The order is deliberate: remember first, ring second. If remembering fails, the sidebar shows the problem instead of ringing every second. The price is that a crash between the two steps loses one notification, but the task still stands in red under ``Due now''.
+
+A second sidebar would ring everything twice, so the window holds a lock of its own as long as it runs. A second copy sees it and closes at once.
+
+\subsection{Honest status}
+A chat that said ``working'' and then broke off cannot take it back. So the sidebar does not trust old news. After 20 minutes without a message, ``working'' is shown as ``silent''. After 24 hours the card disappears.
+
+Claude Code reports by itself through hooks: it runs \file{sidedeck-cli} at each event, and the event decides the state. A hook must never disturb a session, so it prints nothing and always ends without an error.
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}\toprule
+Event in Claude Code & State on the sidebar\\\midrule
+a prompt is sent, a tool was used & working\\
+permission or an answer is needed & waiting\\
+the turn ends & done\\
+the turn ends with an error & error\\
+you interrupt it & idle\\
+the session closes & the card is removed\\\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Privacy}
+SideDeck makes no network connection. Its files are plain text that every program of your Windows account can read, so do not write passwords into tasks. The first 120 characters of a Claude Code prompt are saved on its card. If a chat lists your tasks, they become part of that chat.
+
+\section{Limits and license}
+\begin{itemize}
+\item Reminders ring only while the sidebar runs.
+\item There is one list per PC; two PCs do not share it.
+\item There are no ready-made programs yet; you build them yourself.
+\end{itemize}
+SideDeck is free under the MIT license: you may use, change and pass it on, if the copyright notice stays with it. It comes without warranty. The libraries it uses keep their own licenses. SideDeck is an independent project and is not made or endorsed by Anthropic.
+\end{document}

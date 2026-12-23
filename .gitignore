@@ -1,0 +1,13 @@
+/target
+*.exe
+*.zip
+# LaTeX build files
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.xdv
+docs/figures/*.aux
+docs/figures/*.log
